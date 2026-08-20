@@ -42,10 +42,12 @@ export function SettingsScreen({
   danger,
   muted,
   onOpenProfile,
+  onOpenSleepSessions,
 }: {
   danger: string;
   muted: string;
   onOpenProfile: () => void;
+  onOpenSleepSessions: () => void;
 }) {
   const headerHeight = useHeaderHeight();
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
@@ -106,6 +108,20 @@ export function SettingsScreen({
             }
           >
             <Text>{profileLabels.profile}</Text>
+          </SettingsActionRow>
+        </FieldGroup.Section>
+
+        <FieldGroup.Section testID="sleep-sessions-section">
+          <SettingsActionRow
+            onPress={onOpenSleepSessions}
+            testID="sleep-sessions-row"
+            trailing={
+              Platform.OS === "ios" ? (
+                <Icon color={muted} name="chevron.right" size={CHEVRON_SIZE} />
+              ) : undefined
+            }
+          >
+            <Text>PPG 수면 분석</Text>
           </SettingsActionRow>
         </FieldGroup.Section>
 
