@@ -7,16 +7,21 @@ import {
   createAiChatRoutes,
 } from "./features/ai-chat/route";
 import { healthRoutes } from "./features/health/route";
+import {
+  createSleepSessionsRoutes,
+  type SleepSessionsDependencies,
+} from "./features/sleep-sessions/route";
 import { logRequestFailure } from "./shared/request-log";
 
-export type AppDependencies = AiChatDependencies;
+export type AppDependencies = AiChatDependencies & SleepSessionsDependencies;
 
 const UNAUTHORIZED_STATUS = 401;
 
 export function createApp(dependencies: AppDependencies = {}) {
   const app = new Hono()
     .route("/health", healthRoutes)
-    .route("/ai/chat", createAiChatRoutes(dependencies));
+    .route("/ai/chat", createAiChatRoutes(dependencies))
+    .route("/sleep-sessions", createSleepSessionsRoutes(dependencies));
 
   app.onError((error, c) => {
     const cause = error instanceof HTTPException ? error.cause : undefined;
