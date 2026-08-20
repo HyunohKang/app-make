@@ -65,6 +65,13 @@ export function processEdfFile(bytes: Uint8Array): ProcessedEdfFile {
     header,
     ppgSignalIndex
   );
+
+  // A signal header with samplesPerRecord 0 (or a record duration of 0)
+  // passes the label check above but leaves nothing to classify.
+  if (!(sampleRateHz > 0) || samples.length === 0) {
+    return { errorReason: "PPG 신호를 읽을 수 없습니다.", ok: false };
+  }
+
   const durationSeconds = Math.floor(samples.length / sampleRateHz);
   const heartRatePerSecond = extractHeartRatePerSecond(
     samples,
@@ -72,6 +79,17 @@ export function processEdfFile(bytes: Uint8Array): ProcessedEdfFile {
     durationSeconds
   );
   const predictedStages = classifyWakeSleepEpochs(heartRatePerSecond);
+
+  // A recording under one epoch long produces zero epochs. Checked before
+  // mapping labels so that case is reported for what it is, rather than as
+  // "every label was unparseable" on an empty array.
+  if (predictedStages.length === 0) {
+    return {
+      errorReason: "녹음 길이가 30초보다 짧아 분류할 수 없습니다.",
+      ok: false,
+    };
+  }
+
   const annotationsRawBytes = extractRawSignalBytes(
     bytes,
     header,

@@ -129,7 +129,9 @@ describe("ParticipantsListScreen", () => {
     await renderParticipantsList([]);
 
     await waitFor(() => {
-      expect(screen.getByText("아직 추가한 참가자가 없어요")).toBeOnTheScreen();
+      expect(
+        screen.getByText("아직 추가한 참가자가 없어요.")
+      ).toBeOnTheScreen();
     });
   });
 

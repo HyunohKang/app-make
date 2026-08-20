@@ -42,23 +42,41 @@ function causalMovingAverage(
   return out;
 }
 
-/** Highest value in `values` within `windowSize` samples up to and including `index`. */
-function rollingMaxEndingAt(
+/**
+ * One rolling max per index: the highest value within `windowSize` samples up
+ * to and including that index. A monotonic deque of indices (highest value
+ * at the front) keeps this O(n) total rather than O(n · windowSize) — with an
+ * overnight recording at even a modest sample rate, rescanning the whole
+ * window at every sample was enough extra work to risk a server request
+ * timeout.
+ */
+function computeCausalRollingMax(
   values: Float64Array,
-  index: number,
   windowSize: number
-): number {
-  let max = 0;
+): Float64Array {
+  const result = new Float64Array(values.length);
+  const dequeIndices = new Int32Array(values.length);
+  let head = 0;
+  let tail = 0;
 
-  for (let j = Math.max(0, index - windowSize); j <= index; j += 1) {
-    const candidate = values[j] ?? 0;
+  for (let i = 0; i < values.length; i += 1) {
+    const value = values[i] ?? 0;
 
-    if (candidate > max) {
-      max = candidate;
+    while (tail > head && (values[dequeIndices[tail - 1] ?? 0] ?? 0) <= value) {
+      tail -= 1;
     }
+
+    dequeIndices[tail] = i;
+    tail += 1;
+
+    while ((dequeIndices[head] ?? 0) < i - windowSize) {
+      head += 1;
+    }
+
+    result[i] = values[dequeIndices[head] ?? 0] ?? 0;
   }
 
-  return max;
+  return result;
 }
 
 /**
@@ -124,6 +142,7 @@ function detectPeakSampleIndices(
   );
 
   const detrended = buildDetrendedSignal(samples, smoothWindow, baselineWindow);
+  const rollingMax = computeCausalRollingMax(detrended, thresholdWindow);
   const peaks: number[] = [];
 
   for (let i = 1; i < detrended.length - 1; i += 1) {
@@ -136,9 +155,12 @@ function detectPeakSampleIndices(
       continue;
     }
 
-    const rollingMax = rollingMaxEndingAt(detrended, i, thresholdWindow);
+    // The window can be entirely negative (still below baseline), and the
+    // original per-index scan never let that floor drop under 0 either.
+    const rollingMaxAtI = Math.max(0, rollingMax[i] ?? 0);
     const clearsThreshold =
-      current > 0 && current >= rollingMax * THRESHOLD_FRACTION_OF_ROLLING_MAX;
+      current > 0 &&
+      current >= rollingMaxAtI * THRESHOLD_FRACTION_OF_ROLLING_MAX;
 
     if (clearsThreshold) {
       acceptPeak(peaks, i, current, detrended, minPeakDistance);

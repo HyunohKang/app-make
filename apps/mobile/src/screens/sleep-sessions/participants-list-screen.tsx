@@ -80,7 +80,7 @@ function ParticipantList({
   if (participants.length === 0) {
     return (
       <Text className="text-center text-muted">
-        아직 추가한 참가자가 없어요
+        아직 추가한 참가자가 없어요.
       </Text>
     );
   }
@@ -157,7 +157,7 @@ export function ParticipantsListScreen({
         </Pressable>
         {createParticipant.isError ? (
           <Text className="text-danger text-sm">
-            참가자를 추가하지 못했어요. 다시 시도해 주세요
+            참가자를 추가하지 못했어요. 다시 시도해 주세요.
           </Text>
         ) : null}
       </View>

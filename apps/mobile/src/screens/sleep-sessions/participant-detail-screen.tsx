@@ -106,7 +106,7 @@ function SessionList({
   if (sessions.length === 0) {
     return (
       <Text className="text-center text-muted">
-        아직 불러온 EDF 파일이 없어요
+        아직 불러온 EDF 파일이 없어요.
       </Text>
     );
   }
@@ -183,7 +183,7 @@ export function ParticipantDetailScreen({
         <Text className="text-danger text-sm">
           {uploadSession.error instanceof Error
             ? uploadSession.error.message
-            : "파일을 불러오지 못했어요"}
+            : "파일을 불러오지 못했어요."}
         </Text>
       ) : null}
 

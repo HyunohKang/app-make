@@ -5,6 +5,40 @@ export interface ExtractedSignal {
   samples: Float64Array;
 }
 
+function requireSignal(header: EdfHeader, signalIndex: number) {
+  const signal = header.signals[signalIndex];
+
+  if (!signal) {
+    throw new RangeError(`No signal at index ${signalIndex}`);
+  }
+
+  return signal;
+}
+
+/** Bytes preceding this signal's own slice within every data record. */
+function byteOffsetWithinRecord(
+  header: EdfHeader,
+  signalIndex: number
+): number {
+  return header.signals
+    .slice(0, signalIndex)
+    .reduce(
+      (sum, precedingSignal) => sum + precedingSignal.samplesPerRecord * 2,
+      0
+    );
+}
+
+/** Byte offset where one signal's slice starts within a given data record. */
+function signalStartInRecord(
+  header: EdfHeader,
+  record: number,
+  byteOffset: number
+): number {
+  return (
+    header.dataRecordsOffset + record * header.recordSizeBytes + byteOffset
+  );
+}
+
 /**
  * Reads every data record's slice for one signal and returns its physical
  * (real-unit) values. EDF interleaves signals within a record — record 0
@@ -17,12 +51,7 @@ export function extractPhysicalSignal(
   header: EdfHeader,
   signalIndex: number
 ): ExtractedSignal {
-  const signal = header.signals[signalIndex];
-
-  if (!signal) {
-    throw new RangeError(`No signal at index ${signalIndex}`);
-  }
-
+  const signal = requireSignal(header, signalIndex);
   const digitalRange = signal.digitalMax - signal.digitalMin;
   const physicalRange = signal.physicalMax - signal.physicalMin;
   const scale = digitalRange === 0 ? 1 : physicalRange / digitalRange;
@@ -31,19 +60,12 @@ export function extractPhysicalSignal(
     header.numberOfDataRecords * signal.samplesPerRecord
   );
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const byteOffsetWithinRecordForSignal = header.signals
-    .slice(0, signalIndex)
-    .reduce(
-      (sum, precedingSignal) => sum + precedingSignal.samplesPerRecord * 2,
-      0
-    );
+  const byteOffset = byteOffsetWithinRecord(header, signalIndex);
 
   let writeIndex = 0;
 
   for (let record = 0; record < header.numberOfDataRecords; record += 1) {
-    const recordStart =
-      header.dataRecordsOffset + record * header.recordSizeBytes;
-    const signalStart = recordStart + byteOffsetWithinRecordForSignal;
+    const signalStart = signalStartInRecord(header, record, byteOffset);
 
     for (let i = 0; i < signal.samplesPerRecord; i += 1) {
       const digital = view.getInt16(signalStart + i * 2, true);
@@ -71,27 +93,15 @@ export function extractRawSignalBytes(
   header: EdfHeader,
   signalIndex: number
 ): Uint8Array {
-  const signal = header.signals[signalIndex];
-
-  if (!signal) {
-    throw new RangeError(`No signal at index ${signalIndex}`);
-  }
-
+  const signal = requireSignal(header, signalIndex);
   const bytesPerRecordForSignal = signal.samplesPerRecord * 2;
   const out = new Uint8Array(
     bytesPerRecordForSignal * header.numberOfDataRecords
   );
-  const byteOffsetWithinRecordForSignal = header.signals
-    .slice(0, signalIndex)
-    .reduce(
-      (sum, precedingSignal) => sum + precedingSignal.samplesPerRecord * 2,
-      0
-    );
+  const byteOffset = byteOffsetWithinRecord(header, signalIndex);
 
   for (let record = 0; record < header.numberOfDataRecords; record += 1) {
-    const recordStart =
-      header.dataRecordsOffset + record * header.recordSizeBytes;
-    const signalStart = recordStart + byteOffsetWithinRecordForSignal;
+    const signalStart = signalStartInRecord(header, record, byteOffset);
 
     out.set(
       bytes.subarray(signalStart, signalStart + bytesPerRecordForSignal),

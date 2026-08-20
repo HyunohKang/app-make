@@ -43,7 +43,7 @@ function HypnogramRow({
 
 function formatAgreementRatio(ratio: number | null): string {
   return ratio === null
-    ? "실제 레이블과 비교할 수 있는 구간이 없어요"
+    ? "실제 레이블과 비교할 수 있는 구간이 없어요."
     : `일치율 ${Math.round(ratio * 100)}%`;
 }
 
@@ -94,7 +94,7 @@ export function SessionResultScreen({ sessionId }: { sessionId: string }) {
         <SessionComparison session={session} />
       ) : (
         <Text className="text-danger">
-          {session.errorReason ?? "분류하지 못했어요"}
+          {session.errorReason ?? "분류하지 못했어요."}
         </Text>
       )}
     </ScrollView>
