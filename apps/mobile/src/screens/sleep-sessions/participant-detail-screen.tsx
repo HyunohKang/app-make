@@ -140,10 +140,21 @@ export function ParticipantDetailScreen({
   const addFile = useCallback(async () => {
     const file = await pickEdfFile();
 
-    if (file) {
-      uploadSession.mutate(file);
+    if (!file) {
+      return;
     }
-  }, [uploadSession]);
+
+    uploadSession.mutate(file, {
+      onSuccess: (uploaded) => {
+        // A failed classification stays on this screen, where its reason is
+        // already visible in the list; only a completed one has a
+        // comparison worth opening.
+        if (uploaded.status === "completed") {
+          onOpenSession(uploaded.id);
+        }
+      },
+    });
+  }, [onOpenSession, uploadSession]);
 
   return (
     <ScrollView
