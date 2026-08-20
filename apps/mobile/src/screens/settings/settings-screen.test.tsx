@@ -180,9 +180,13 @@ function renderSettings({
   onOpenProfile = () => {
     // Most tests are about something else on this screen.
   },
+  onOpenSleepSessions = () => {
+    // Most tests are about something else on this screen.
+  },
   queryClient = createTestQueryClient(),
 }: {
   onOpenProfile?: () => void;
+  onOpenSleepSessions?: () => void;
   queryClient?: QueryClient;
 } = {}) {
   return renderWithHeroUI(
@@ -191,6 +195,7 @@ function renderSettings({
         danger={DANGER}
         muted={MUTED}
         onOpenProfile={onOpenProfile}
+        onOpenSleepSessions={onOpenSleepSessions}
       />
     </QueryClientProvider>
   );

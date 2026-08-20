@@ -13,6 +13,10 @@ function openProfile() {
   router.push("/settings/profile");
 }
 
+function openSleepSessions() {
+  router.push("/sleep-sessions");
+}
+
 function SettingsToolbar() {
   return (
     <Stack.Toolbar placement="right">
@@ -34,6 +38,7 @@ export default function SettingsRoute() {
         danger={danger}
         muted={muted}
         onOpenProfile={openProfile}
+        onOpenSleepSessions={openSleepSessions}
       />
       <SettingsToolbar />
     </>

@@ -4,17 +4,22 @@ import ArrowUp from "lucide-react-native/icons/arrow-up";
 import Bookmark from "lucide-react-native/icons/bookmark";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import Copy from "lucide-react-native/icons/copy";
+import FileUp from "lucide-react-native/icons/file-up";
 import MessagesSquare from "lucide-react-native/icons/messages-square";
 import Pencil from "lucide-react-native/icons/pencil";
+import Plus from "lucide-react-native/icons/plus";
 import RefreshCw from "lucide-react-native/icons/refresh-cw";
 import Square from "lucide-react-native/icons/square";
+import Trash2 from "lucide-react-native/icons/trash-2";
 import X from "lucide-react-native/icons/x";
 import { View } from "react-native";
 
 const icons = {
+  add: Plus,
   bookmark: Bookmark,
   close: X,
   copy: Copy,
+  delete: Trash2,
   edit: Pencil,
   forward: ChevronRight,
   latest: ArrowDown,
@@ -22,6 +27,7 @@ const icons = {
   send: ArrowUp,
   sideChat: MessagesSquare,
   stop: Square,
+  upload: FileUp,
 } as const;
 
 const iconSizes = {
