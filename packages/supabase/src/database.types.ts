@@ -105,6 +105,74 @@ export type Database = {
           },
         ]
       }
+      sleep_participants: {
+        Row: {
+          created_at: string
+          id: string
+          label: string
+          owner_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          label: string
+          owner_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          label?: string
+          owner_id?: string
+        }
+        Relationships: []
+      }
+      sleep_sessions: {
+        Row: {
+          actual_stages: Json | null
+          agreement_ratio: number | null
+          created_at: string
+          epoch_seconds: number
+          error_reason: string | null
+          id: string
+          participant_id: string
+          predicted_stages: Json | null
+          source_filename: string
+          status: string
+        }
+        Insert: {
+          actual_stages?: Json | null
+          agreement_ratio?: number | null
+          created_at?: string
+          epoch_seconds?: number
+          error_reason?: string | null
+          id?: string
+          participant_id: string
+          predicted_stages?: Json | null
+          source_filename: string
+          status: string
+        }
+        Update: {
+          actual_stages?: Json | null
+          agreement_ratio?: number | null
+          created_at?: string
+          epoch_seconds?: number
+          error_reason?: string | null
+          id?: string
+          participant_id?: string
+          predicted_stages?: Json | null
+          source_filename?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sleep_sessions_participant_id_fkey"
+            columns: ["participant_id"]
+            isOneToOne: false
+            referencedRelation: "sleep_participants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never

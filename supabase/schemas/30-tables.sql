@@ -119,3 +119,97 @@ comment on table public.retired_usernames is
 -- account hold", so the index follows the question rather than the owner.
 create index retired_usernames_protected_until_idx
   on public.retired_usernames (protected_until);
+
+-- A research participant one signed-in account tracks for PPG sleep-stage
+-- analysis. One account owns many participants; this scope has no sharing
+-- between accounts, so there is no separate membership table.
+--
+-- `label` is free text, the name or id the researcher already uses in their
+-- own records. It identifies nothing on its own and is never checked against
+-- a real person's identity.
+create table public.sleep_participants (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users (id) on delete cascade,
+  label text not null,
+  created_at timestamptz not null default now(),
+  constraint sleep_participants_label_usable check (
+    length(btrim(label)) between 1 and 60
+  )
+);
+
+comment on table public.sleep_participants is
+  'A research participant one signed-in account tracks. Owner-scoped, not shared between accounts.';
+
+comment on column public.sleep_participants.label is
+  'Free-text name or id the researcher already uses for this participant.';
+
+create index sleep_participants_owner_id_idx on public.sleep_participants (owner_id);
+
+-- One uploaded PPG research file (EDF), scoped through the participant it
+-- belongs to.
+--
+-- The raw file is not kept. `apps/api` parses and classifies it in one request
+-- and this row holds only the epoch-level result, so a row is only ever
+-- inserted once that work has already finished. `predicted_stages` and
+-- `actual_stages` are same-length arrays of 'wake' | 'sleep', one entry per
+-- `epoch_seconds`-long epoch, aligned by index so a client can zip them
+-- without a join. An `actual_stages` entry is null where the file's own label
+-- for that epoch could not be mapped to wake or sleep; those epochs are left
+-- out of `agreement_ratio`.
+create table public.sleep_sessions (
+  id uuid primary key default gen_random_uuid(),
+  participant_id uuid not null references public.sleep_participants (id) on delete cascade,
+  source_filename text not null,
+  status text not null,
+  epoch_seconds integer not null default 30,
+  predicted_stages jsonb,
+  actual_stages jsonb,
+  agreement_ratio numeric,
+  error_reason text,
+  created_at timestamptz not null default now(),
+  constraint sleep_sessions_status_valid check (status in ('completed', 'failed')),
+  constraint sleep_sessions_epoch_seconds_positive check (epoch_seconds > 0),
+  constraint sleep_sessions_agreement_ratio_range check (
+    agreement_ratio is null or agreement_ratio between 0 and 1
+  ),
+  -- A completed session carries its results and no error; a failed one carries
+  -- an error and no results. Nothing is inserted mid-way, so no third shape
+  -- exists to allow for.
+  constraint sleep_sessions_status_matches_payload check (
+    (
+      status = 'completed'
+      and predicted_stages is not null
+      and actual_stages is not null
+      and error_reason is null
+    )
+    or (
+      status = 'failed'
+      and error_reason is not null
+      and predicted_stages is null
+      and actual_stages is null
+    )
+  )
+);
+
+comment on table public.sleep_sessions is
+  'One parsed and classified PPG file (EDF) for a participant. The raw file itself is not retained.';
+
+comment on column public.sleep_sessions.source_filename is
+  'Original file name the researcher picked, kept for display only.';
+
+comment on column public.sleep_sessions.status is
+  'completed or failed. Rows are inserted only after processing finishes, so no in-progress state exists here.';
+
+comment on column public.sleep_sessions.predicted_stages is
+  'wake|sleep per epoch, from the server-side classifier. Present only when status is completed.';
+
+comment on column public.sleep_sessions.actual_stages is
+  'wake|sleep|null per epoch, mapped from the file''s own PSG labels. Present only when status is completed.';
+
+comment on column public.sleep_sessions.agreement_ratio is
+  'Share of scored (non-null) epochs where predicted_stages matches actual_stages, 0 to 1.';
+
+comment on column public.sleep_sessions.error_reason is
+  'Why processing failed (e.g. missing PPG or label channel). Present only when status is failed.';
+
+create index sleep_sessions_participant_id_idx on public.sleep_sessions (participant_id);

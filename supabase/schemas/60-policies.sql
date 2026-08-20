@@ -60,3 +60,87 @@ alter table public.retired_usernames enable row level security;
 revoke all on table public.retired_usernames from anon, authenticated, service_role;
 
 grant all on table public.retired_usernames to service_role;
+
+-- Access control for public.sleep_participants.
+--
+-- One account's participants are invisible to every other account. There is
+-- no shared or admin view in this scope, so `authenticated` gets exactly the
+-- three operations the app uses and nothing scoped to another owner_id.
+alter table public.sleep_participants enable row level security;
+
+revoke all on table public.sleep_participants from anon, authenticated, service_role;
+
+create policy sleep_participants_select_own on public.sleep_participants
+  for select
+  to authenticated
+  using ((select auth.uid()) = owner_id);
+
+create policy sleep_participants_insert_own on public.sleep_participants
+  for insert
+  to authenticated
+  with check ((select auth.uid()) = owner_id);
+
+create policy sleep_participants_delete_own on public.sleep_participants
+  for delete
+  to authenticated
+  using ((select auth.uid()) = owner_id);
+
+-- No update policy: this scope has no participant-editing feature. Add one
+-- only alongside an actual edit screen.
+grant select, insert, delete on table public.sleep_participants to authenticated;
+grant all on table public.sleep_participants to service_role;
+
+-- Access control for public.sleep_sessions.
+--
+-- A session has no owner_id of its own; ownership is always "whoever owns the
+-- participant this session belongs to", checked by joining back to
+-- sleep_participants. That keeps ownership in one place rather than letting a
+-- session's owner_id drift from its participant's.
+alter table public.sleep_sessions enable row level security;
+
+revoke all on table public.sleep_sessions from anon, authenticated, service_role;
+
+create policy sleep_sessions_select_own on public.sleep_sessions
+  for select
+  to authenticated
+  using (
+    exists (
+      select 1
+      from public.sleep_participants
+      where public.sleep_participants.id = sleep_sessions.participant_id
+        and public.sleep_participants.owner_id = (select auth.uid())
+    )
+  );
+
+-- `apps/api` inserts a session using the caller's own session-scoped Supabase
+-- client (see the AI server boundary decision for the same pattern), never
+-- `supabaseAdmin`, so this policy is what actually allows the insert.
+create policy sleep_sessions_insert_own on public.sleep_sessions
+  for insert
+  to authenticated
+  with check (
+    exists (
+      select 1
+      from public.sleep_participants
+      where public.sleep_participants.id = sleep_sessions.participant_id
+        and public.sleep_participants.owner_id = (select auth.uid())
+    )
+  );
+
+create policy sleep_sessions_delete_own on public.sleep_sessions
+  for delete
+  to authenticated
+  using (
+    exists (
+      select 1
+      from public.sleep_participants
+      where public.sleep_participants.id = sleep_sessions.participant_id
+        and public.sleep_participants.owner_id = (select auth.uid())
+    )
+  );
+
+-- No update policy: a session is written once, already finished (see
+-- sleep_sessions_status_matches_payload). Nothing in this scope revises one
+-- after insert.
+grant select, insert, delete on table public.sleep_sessions to authenticated;
+grant all on table public.sleep_sessions to service_role;
